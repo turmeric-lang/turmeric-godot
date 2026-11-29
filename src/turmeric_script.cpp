@@ -19,7 +19,7 @@ extern "C" {
 }
 
 #include "bridge/prelude.h"
-#include "bridge/generated_facade.h"
+#include "bridge/facade_slice.h"
 
 #include "aot/aot_cache.h"
 #include "aot/aot_image.h"
@@ -275,8 +275,15 @@ Error TurmericScript::_reload(bool p_keep_state) {
     // take precedence over the per-class generated forms
     // (node2d/set-position, ...). The generator skips prelude-covered
     // method names on Node to avoid two competing definitions.
+    //
+    // Only the slice this script can reach: the handle types, and the
+    // wrappers it names. Evaluating all 2542 wrappers cost ~31 MB per
+    // script and again per reload (bridge/facade_slice.h).
     {
-        TuriValue gv = turi_eval(turi_env, TG_GENERATED_FACADE_SOURCE);
+        CharString slice_src = source_code.utf8();
+        const FacadeSlice slice =
+            facade_slice_for(slice_src.get_data(), (size_t)slice_src.length());
+        TuriValue gv = turi_eval(turi_env, slice.source.c_str());
         if (gv.tag == TURI_ERROR) {
             UtilityFunctions::printerr(
                 String("turmeric-godot: generated facade failed to eval: ") +

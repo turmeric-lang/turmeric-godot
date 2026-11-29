@@ -36,6 +36,7 @@ To grow coverage: add a class to ALLOWLIST. The codegen handles the rest.
 """
 
 import json
+import re
 import os
 import sys
 import textwrap
@@ -611,6 +612,28 @@ def main():
 
     source = "\n".join(lines)
 
+    # The extension evaluates this per script as a slice -- the handle types
+    # plus the wrappers the script names (src/bridge/facade_slice.cpp) -- and
+    # finds each wrapper by the column-0 `(defn NAME` that opens it. Both of
+    # the properties that makes sound are checked here, where breaking one is
+    # a generator change someone is looking at, rather than at runtime, where
+    # it would be an "unknown function" in somebody's game.
+    sym = re.compile(r"[A-Za-z0-9_\-+*/?!<>=&%:.]+")
+    defn_names = set(re.findall(r"^\(defn ([^\s()]+)", source, flags=re.M))
+    n_forms = len(re.findall(r"^\((?:defn|defopaque) ", source, flags=re.M))
+    n_any = len(re.findall(r"^\(", source, flags=re.M))
+    if n_forms != n_any:
+        sys.exit("gen_godot_facade: a top-level form is neither defn nor "
+                 "defopaque; teach src/bridge/facade_slice.cpp about it first")
+    for form in re.split(r"^(?=\(defn )", source, flags=re.M)[1:]:
+        name = form.split(None, 2)[1]
+        body = form[form.index(name) + len(name):]
+        for tok in sym.findall(body):
+            if tok in defn_names and tok != name:
+                sys.exit(f"gen_godot_facade: {name} calls the generated "
+                         f"wrapper {tok}; a script that names only {name} "
+                         "would get a slice without it")
+
     # Bake into a C++ raw string literal. R"TG_GEN( ... )TG_GEN" gives us
     # a delimiter that won't collide with the Turmeric source.
     header = (
@@ -620,8 +643,11 @@ def main():
         f"// {len(ALLOWLIST)} classes, {method_count} method wrappers, "
         f"{signal_count} signal wrappers.\n"
         "//\n"
-        "// The string is evaluated in every TurmericScript's TuriEnv\n"
-        "// after the hand-written prelude. See bridge/prelude.{h,cpp}.\n\n"
+        "// Evaluated per script, after the hand-written prelude, as a\n"
+        "// SLICE: the handle types plus the wrappers the script names\n"
+        "// (bridge/facade_slice.h). That split relies on two things this\n"
+        "// file guarantees: every top-level form starts in column 0, and\n"
+        "// no wrapper calls another.\n\n"
         '#include "generated_facade.h"\n\n'
         "namespace godot {\n\n"
         "const char *TG_GENERATED_FACADE_SOURCE = R\"TG_GEN(\n"
