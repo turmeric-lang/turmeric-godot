@@ -80,26 +80,6 @@ bool ensure_built(const std::string &godot_project_dir,
                   const std::string &tur_bin,
                   BuildOutputs *out, BuildError *err);
 
-// SPIKE (turmeric docs/archive/jit-godot-embedding-spike.md).
-//
-// Stage the same two-module tree ensure_built stages -- the `tg-godot`
-// declarations module and the rewritten script -- plus a synthetic root that
-// imports the script, and build NOTHING. The in-process route compiles it
-// from memory, so there is no build.tur, no build/ dir and no cache key: the
-// tree lands in a fixed per-script slot and is overwritten on every load.
-//
-// The staging layer is route-independent, which is the 2026-09-09 finding the
-// spike records: whatever compiles, compiles this text.
-struct JitStage {
-    std::string src_dir;    // where (import ...) resolves
-    std::string root_file;  // the synthetic entry compile_to_c is handed
-    std::string module;     // the script's module name
-};
-bool stage_for_jit(const std::string &godot_project_dir,
-                   const std::string &script_path,
-                   const char *source_bytes, size_t source_len,
-                   JitStage *out, BuildError *err);
-
 } // namespace aot
 } // namespace godot
 

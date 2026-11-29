@@ -188,15 +188,7 @@ Error TurmericScript::_reload(bool p_keep_state) {
     const String aot_prefix = aot_diag_prefix(
         get_path().is_empty() ? String("<inline>") : get_path());
 
-    // SPIKE (turmeric docs/archive/jit-godot-embedding-spike.md):
-    // TURMERIC_GODOT_JIT=1 swaps the compiled route's back half -- subprocess
-    // + cc + dlopen -- for the in-process engine. Nothing is cached, so the
-    // fast path below (which exists to skip a subprocess) does not apply.
-    const char *jit_env = std::getenv("TURMERIC_GODOT_JIT");
-    const bool jit_route = aot_enabled && jit_env && *jit_env &&
-                           std::string(jit_env) != "0";
-
-    if (aot_enabled && !jit_route && !source_code.is_empty()) {
+    if (aot_enabled && !source_code.is_empty()) {
         ProjectSettings *ps = ProjectSettings::get_singleton();
         String script_abs = ps ? ps->globalize_path(get_path()) : get_path();
         String project_abs = ps ? ps->globalize_path(String("res://")) : String();
@@ -331,33 +323,6 @@ Error TurmericScript::_reload(bool p_keep_state) {
         const char *src_ptr  = src_clean.c_str();
         size_t      src_len  = src_clean.size();
         std::string tur_bin  = aot::resolve_tur_bin(std::string());
-
-        if (jit_route) {
-            const char *sdk = std::getenv("TURMERIC_GODOT_JIT_SDK");
-            aot::JitStage  stage;
-            aot::BuildError serr;
-            std::string    jerr, stats;
-            if (!sdk || !*sdk) {
-                UtilityFunctions::printerr(aot_prefix + String(
-                    "JIT: set TURMERIC_GODOT_JIT_SDK to a turmeric checkout "
-                    "(its stdlib/ and src/runtime/ are read at compile time)"));
-            } else if (!aot::stage_for_jit(std::string(project_cs.get_data()),
-                                            std::string(script_cs.get_data()),
-                                            src_ptr, src_len, &stage, &serr)) {
-                UtilityFunctions::printerr(aot_prefix + String(serr.message.c_str()));
-            } else {
-                auto image = aot::AotImage::from_jit(stage.root_file, stage.src_dir,
-                                                      std::string(sdk), &stats, &jerr);
-                if (!image) {
-                    UtilityFunctions::printerr(aot_prefix + String(jerr.c_str()));
-                } else {
-                    aot_image_ = std::move(image);
-                    UtilityFunctions::print(
-                        aot_prefix + String("JIT image: ") + String(stats.c_str()));
-                }
-            }
-            return OK;
-        }
 
         aot::BuildOutputs outs;
         aot::BuildError   berr;

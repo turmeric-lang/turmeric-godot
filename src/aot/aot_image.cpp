@@ -14,15 +14,8 @@
 #else
 #  include <dlfcn.h>
 #endif
-#include <cstdio>
-#include <cstdlib>
 #include <fstream>
-#include <sstream>
 #include <string>
-
-#ifdef TG_SPIKE_JIT
-#  include "../jit/jit_front.h"
-#endif
 
 namespace godot {
 namespace aot {
@@ -240,94 +233,11 @@ std::unique_ptr<AotImage> AotImage::load(const std::string &lib_path,
     return image;
 }
 
-std::unique_ptr<AotImage> AotImage::from_jit(const std::string &root_file,
-                                             const std::string &inc_dir,
-                                             const std::string &sdk_root,
-                                             std::string *stats_line,
-                                             std::string *out_err) {
-    auto die = [&](const std::string &msg) -> std::unique_ptr<AotImage> {
-        if (out_err) *out_err = msg;
-        return nullptr;
-    };
-#ifndef TG_SPIKE_JIT
-    (void)root_file; (void)inc_dir; (void)sdk_root; (void)stats_line;
-    return die("turmeric-godot JIT: this extension was built without jit=yes");
-#else
-    // MIR_link resolves the image's imports with dlsym(RTLD_DEFAULT): the
-    // godot_* entry points AND the whole Turmeric runtime, both of which live
-    // in this extension. Godot loaded it RTLD_LOCAL, so without this nothing
-    // resolves. TURMERIC_GODOT_JIT_NO_PROMOTE=1 leaves it out, to measure
-    // exactly that.
-    if (!std::getenv("TURMERIC_GODOT_JIT_NO_PROMOTE")) promote_self_to_global_scope();
-
-    void       *img = nullptr;
-    char       *manifest = nullptr;
-    TgJitStats  st;
-    char        err[512] = "";
-    if (tg_jit_build(root_file.c_str(), inc_dir.c_str(), sdk_root.c_str(),
-                     &img, &manifest, &st, err, sizeof err) != 0) {
-        return die(std::string("turmeric-godot JIT: ") + err);
-    }
-
-    auto image = std::unique_ptr<AotImage>(new AotImage());
-    image->lib_path_      = "<jit:" + root_file + ">";
-    image->manifest_path_ = "<jit manifest>";
-    image->jit_image_     = img;   // owned from here: ~AotImage frees it
-
-    std::istringstream in(manifest ? manifest : "");
-    std::free(manifest);
-    std::string line;
-    size_t lineno = 0;
-    while (std::getline(in, line)) {
-        lineno++;
-        const char *p = line.c_str();
-        while (*p == ' ' || *p == '\t') p++;
-        if (*p == '\0' || *p == '#') continue;
-        AotExport rec;
-        if (!parse_manifest_line(line.data(), line.size(), &rec)) {
-            return die("turmeric-godot JIT: malformed manifest at line "
-                       + std::to_string(lineno) + ": " + line);
-        }
-        image->exports_.push_back(std::move(rec));
-    }
-
-    size_t n_shims = 0;
-    for (auto &rec : image->exports_) {
-        void *sym = tg_jit_sym(img, rec.mangled.c_str());
-        if (!sym) {
-            return die("turmeric-godot JIT: image has no function '"
-                       + rec.mangled + "'");
-        }
-        rec.fn_ptr = sym;
-        void *shim = tg_jit_sym(img, (rec.mangled + "__ffi").c_str());
-        rec.ffi_shim = reinterpret_cast<decltype(rec.ffi_shim)>(shim);
-        if (shim) n_shims++;
-    }
-
-    if (stats_line) {
-        char buf[512];
-        std::snprintf(buf, sizeof buf,
-            "%.1f ms%s; %zu exports, %zu ffi shims; RSS %+ld kB (now %ld kB)",
-            st.total_ms, st.sysroot ? " (sysroot pack)" : "",
-            image->exports_.size(), n_shims,
-            st.rss_after_kb - st.rss_before_kb, st.rss_after_kb);
-        *stats_line = buf;
-    }
-    return image;
-#endif
-}
-
 AotImage::~AotImage() {
     if (handle_) {
         dlclose(handle_);
         handle_ = nullptr;
     }
-#ifdef TG_SPIKE_JIT
-    if (jit_image_) {
-        tg_jit_free(jit_image_);
-        jit_image_ = nullptr;
-    }
-#endif
 }
 
 const AotExport *AotImage::find(const char *module, const char *name) const {

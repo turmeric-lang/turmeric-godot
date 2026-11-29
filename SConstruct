@@ -67,33 +67,18 @@ elif not os.path.isfile(libturi_a):
 print("[turmeric-godot] linking libturi from {}".format(libturi_a))
 
 env.Append(CPPPATH=["src/", os.path.join(turmeric_root, "src")])
-
-# --- SPIKE: in-process JIT (turmeric docs/archive/jit-godot-embedding-spike.md)
-# `jit=yes` links what the in-process route needs and nothing in the default
-# build does: libtur_mir.a, which a JIT-enabled libturi.a references and does
-# not hold. That is all. The first cut also had to name tur_front's object
-# files out of the CMake build tree and link libturi.a whole; libturi now
-# carries the front half and a table of its own runtime functions
-# (turmeric docs/archive/jit-embedding-is-not-toolchain-free.md).
-jit = ARGUMENTS.get("jit", "no") in ("yes", "1", "true")
-jit_c_objects = []
-if jit:
-    build_tree = os.path.dirname(os.path.dirname(libturi_a))
-    mir_a = os.path.join(build_tree, "libtur_mir.a")
-    if not os.path.isfile(mir_a):
-        print("ERROR: jit=yes needs a -DTUR_JIT=ON build tree; missing: " + mir_a)
-        Exit(1)
-    print("[turmeric-godot] jit=yes: MIR from {}".format(mir_a))
-    env.Append(CPPDEFINES=["TG_SPIKE_JIT"])
-    c_env = env.Clone()
-    c_env.Append(CPPDEFINES=[("TUR_HAVE_JIT", 1), "_GNU_SOURCE"])
-    jit_c_objects = [c_env.SharedObject("src/jit/jit_front.c")]
-    env.Append(LIBS=[File(libturi_a), File(mir_a)])
-else:
-    env.Append(LIBS=[File(libturi_a)])
+env.Append(LIBS=[File(libturi_a)])
+# libturi pulls in dlopen/dlsym for spice loading on macOS.
+if env["platform"] == "macos":
+    env.Append(LINKFLAGS=["-Wl,-no_warn_duplicate_libraries"])
+# libturi's reactor uses select() and pthreads, and its path helpers use
+# PathIsRelative. glibc carries all of that in libc; MinGW splits it across
+# Winsock, winpthreads and shlwapi, so they must be named explicitly. Same three
+# the compiler's own link line adds under _WIN32 (src/main.c).
+if env["platform"] == "windows":
+    env.Append(LIBS=["ws2_32", "shlwapi", "pthread"])
 
 sources = Glob("src/*.cpp") + Glob("src/bridge/*.cpp") + Glob("src/aot/*.cpp")
-sources += jit_c_objects
 
 if env["platform"] == "macos":
     library = env.SharedLibrary(
