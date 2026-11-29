@@ -5,9 +5,10 @@ namespace godot {
 
 // G3.c -- thin Turmeric wrappers generated from
 // godot-cpp/gdextension/extension_api.json by tools/gen_godot_facade.py.
-// Evaluated in every TurmericScript's TuriEnv after the hand-written
-// prelude (bridge/prelude.{h,cpp}), so generated wrappers shadow nothing
-// the curated facade defines.
+// Evaluated per script after the hand-written prelude
+// (bridge/prelude.{h,cpp}), so generated wrappers shadow nothing the curated
+// facade defines -- and evaluated as a slice, not whole: see
+// bridge/facade_slice.h.
 //
 // To grow coverage: add a class to ALLOWLIST in the codegen and re-run.
 // To grow per-method capability (typed returns, etc.): see the gap

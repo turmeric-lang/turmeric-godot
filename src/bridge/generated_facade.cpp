@@ -3,8 +3,11 @@
 //
 // 53 classes, 2234 method wrappers, 102 signal wrappers.
 //
-// The string is evaluated in every TurmericScript's TuriEnv
-// after the hand-written prelude. See bridge/prelude.{h,cpp}.
+// Evaluated per script, after the hand-written prelude, as a
+// SLICE: the handle types plus the wrappers the script names
+// (bridge/facade_slice.h). That split relies on two things this
+// file guarantees: every top-level form starts in column 0, and
+// no wrapper calls another.
 
 #include "generated_facade.h"
 
