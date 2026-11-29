@@ -307,12 +307,8 @@ std::unique_ptr<AotImage> AotImage::from_jit(const std::string &root_file,
     if (stats_line) {
         char buf[512];
         std::snprintf(buf, sizeof buf,
-            "front %.1f ms + post %.1f ms + engine %.1f ms = %.1f ms; "
-            "emitted C %zu lines, c2mir saw %zu lines (split %s); "
-            "%zu exports, %zu ffi shims; RSS %+ld kB (now %ld kB)",
-            st.front_ms, st.post_ms, st.engine_ms,
-            st.front_ms + st.post_ms + st.engine_ms,
-            st.c_lines, st.jit_lines, st.split_used ? "on" : "off",
+            "%.1f ms%s; %zu exports, %zu ffi shims; RSS %+ld kB (now %ld kB)",
+            st.total_ms, st.sysroot ? " (sysroot pack)" : "",
             image->exports_.size(), n_shims,
             st.rss_after_kb - st.rss_before_kb, st.rss_after_kb);
         *stats_line = buf;
