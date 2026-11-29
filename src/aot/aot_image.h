@@ -83,7 +83,19 @@ public:
                                            const std::string &manifest_path,
                                            std::string *out_err);
 
-    // dlclose the handle; export records are released by vector destruction.
+    // SPIKE (turmeric docs/reported/jit-godot-embedding-spike.md). Compile
+    // the staged module set in process and wrap the resident MIR image in the
+    // same record a dlopen'd library gets, so aot_dispatch cannot tell which
+    // produced the pointer. `stats_line` receives one line of timings. Only
+    // does anything under `scons jit=yes`; otherwise it fails with a reason.
+    static std::unique_ptr<AotImage> from_jit(const std::string &root_file,
+                                               const std::string &inc_dir,
+                                               const std::string &sdk_root,
+                                               std::string *stats_line,
+                                               std::string *out_err);
+
+    // dlclose the handle (or free the JIT image); export records are released
+    // by vector destruction.
     ~AotImage();
 
     AotImage(const AotImage &)            = delete;
@@ -124,6 +136,7 @@ private:
     std::string             lib_path_;
     std::string             manifest_path_;
     void                   *handle_ = nullptr;
+    void                   *jit_image_ = nullptr;  // SPIKE: a TurJitImage
     std::vector<AotExport>  exports_;
     mutable bool            first_dispatch_logged_ = false;
 };

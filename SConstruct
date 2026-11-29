@@ -67,7 +67,50 @@ elif not os.path.isfile(libturi_a):
 print("[turmeric-godot] linking libturi from {}".format(libturi_a))
 
 env.Append(CPPPATH=["src/", os.path.join(turmeric_root, "src")])
-env.Append(LIBS=[File(libturi_a)])
+
+# --- SPIKE: in-process JIT (turmeric docs/reported/jit-godot-embedding-spike.md)
+# `jit=yes` links what the in-process route needs and nothing in the default
+# build does. Three things, each of which the spike found by failing first:
+#
+#   1. libtur_mir.a. A JIT-enabled libturi.a carries `U MIR_gen` and friends;
+#      the archive that defines them is a separate file one directory up.
+#   2. tur_front's objects. libturi's embedding API takes C, not Turmeric: the
+#      half of the compiler that turns source into C (compile_to_c) is an
+#      OBJECT library the `tur` executable and the browser module link, and it
+#      is not in libturi.a. There is no installed form of it -- these are
+#      paths into a CMake build tree.
+#   3. libturi.a WHOLE. JIT'd code resolves the runtime by NAME at link time
+#      (dlsym), and a static archive only contributes members something
+#      references -- so a normally-linked extension is missing every runtime
+#      function the shim itself never calls.
+jit = ARGUMENTS.get("jit", "no") in ("yes", "1", "true")
+jit_c_objects = []
+if jit:
+    build_tree = os.path.dirname(os.path.dirname(libturi_a))
+    mir_a = os.path.join(build_tree, "libtur_mir.a")
+    front_dir = os.path.join(build_tree, "src", "CMakeFiles", "tur_front.dir", "driver")
+    front_objs = [os.path.join(front_dir, n + ".c.o")
+                  for n in ("cc", "paths", "pipeline", "preamble_split", "spice")]
+    missing = [p for p in [mir_a] + front_objs if not os.path.isfile(p)]
+    if missing:
+        print("ERROR: jit=yes needs a -DTUR_JIT=ON build tree; missing:")
+        for p in missing:
+            print("  " + p)
+        Exit(1)
+    print("[turmeric-godot] jit=yes: MIR from {}".format(mir_a))
+    env.Append(CPPDEFINES=["TG_SPIKE_JIT"])
+    # The glue is C, compiled against the compiler's own headers (driver.h is
+    # not C++-clean, and should not have to be).
+    tur_src = os.path.join(turmeric_root, "src")
+    c_env = env.Clone()
+    c_env.Append(CPPPATH=[os.path.join(tur_src, d)
+                          for d in ("compiler", "passes", "runtime", "async", "web", "lsp")])
+    c_env.Append(CPPDEFINES=[("TUR_HAVE_JIT", 1), "_GNU_SOURCE"])
+    jit_c_objects = [c_env.SharedObject("src/jit/jit_front.c")]
+    env.Append(LINKFLAGS=["-Wl,--whole-archive", libturi_a, "-Wl,--no-whole-archive"])
+    env.Append(LIBS=[File(p) for p in front_objs] + [File(mir_a)])
+else:
+    env.Append(LIBS=[File(libturi_a)])
 # libturi pulls in dlopen/dlsym for spice loading on macOS.
 if env["platform"] == "macos":
     env.Append(LINKFLAGS=["-Wl,-no_warn_duplicate_libraries"])
@@ -79,6 +122,7 @@ if env["platform"] == "windows":
     env.Append(LIBS=["ws2_32", "shlwapi", "pthread"])
 
 sources = Glob("src/*.cpp") + Glob("src/bridge/*.cpp") + Glob("src/aot/*.cpp")
+sources += jit_c_objects
 
 if env["platform"] == "macos":
     library = env.SharedLibrary(
