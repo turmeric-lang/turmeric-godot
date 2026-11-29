@@ -83,7 +83,7 @@ public:
                                            const std::string &manifest_path,
                                            std::string *out_err);
 
-    // SPIKE (turmeric docs/reported/jit-godot-embedding-spike.md). Compile
+    // SPIKE (turmeric docs/archive/jit-godot-embedding-spike.md). Compile
     // the staged module set in process and wrap the resident MIR image in the
     // same record a dlopen'd library gets, so aot_dispatch cannot tell which
     // produced the pointer. `stats_line` receives one line of timings. Only

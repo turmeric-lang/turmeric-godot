@@ -68,7 +68,7 @@ print("[turmeric-godot] linking libturi from {}".format(libturi_a))
 
 env.Append(CPPPATH=["src/", os.path.join(turmeric_root, "src")])
 
-# --- SPIKE: in-process JIT (turmeric docs/reported/jit-godot-embedding-spike.md)
+# --- SPIKE: in-process JIT (turmeric docs/archive/jit-godot-embedding-spike.md)
 # `jit=yes` links what the in-process route needs and nothing in the default
 # build does. Three things, each of which the spike found by failing first:
 #

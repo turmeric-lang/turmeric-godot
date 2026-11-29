@@ -80,7 +80,7 @@ bool ensure_built(const std::string &godot_project_dir,
                   const std::string &tur_bin,
                   BuildOutputs *out, BuildError *err);
 
-// SPIKE (turmeric docs/reported/jit-godot-embedding-spike.md).
+// SPIKE (turmeric docs/archive/jit-godot-embedding-spike.md).
 //
 // Stage the same two-module tree ensure_built stages -- the `tg-godot`
 // declarations module and the rewritten script -- plus a synthetic root that

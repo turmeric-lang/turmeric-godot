@@ -188,7 +188,7 @@ Error TurmericScript::_reload(bool p_keep_state) {
     const String aot_prefix = aot_diag_prefix(
         get_path().is_empty() ? String("<inline>") : get_path());
 
-    // SPIKE (turmeric docs/reported/jit-godot-embedding-spike.md):
+    // SPIKE (turmeric docs/archive/jit-godot-embedding-spike.md):
     // TURMERIC_GODOT_JIT=1 swaps the compiled route's back half -- subprocess
     // + cc + dlopen -- for the in-process engine. Nothing is cached, so the
     // fast path below (which exists to skip a subprocess) does not apply.
